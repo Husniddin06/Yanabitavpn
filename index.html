@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TurboNet VPN PRO</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{font-family:Arial;background:#0f2027;color:#fff;padding:20px}
+.container{max-width:500px;margin:auto}
+.card{background:#1e3c72;padding:15px;border-radius:15px;margin-bottom:15px}
+button{width:100%;padding:10px;border-radius:10px;border:none;margin-top:8px;font-weight:bold;cursor:pointer}
+input{width:100%;padding:8px;border-radius:8px;border:none;margin-top:5px}
+.selected{border:2px solid #00ff99}
+.status{margin-bottom:15px;font-weight:bold}
+.small{font-size:12px;opacity:.7}
+.green{color:#00ff99}
+.red{color:#ff4d4d}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h2>TurboNet VPN PRO (DEMO)</h2>
+<div class="status" id="status"></div>
+
+<div class="card">
+<h3>Тарифы</h3>
+<button onclick="selectPlan(30,this)">1 месяц — 75₽</button>
+<button onclick="selectPlan(90,this)">3 месяца — 200₽</button>
+<button onclick="selectPlan(180,this)">6 месяцев — 350₽</button>
+</div>
+
+<div class="card">
+<h3>Промокод (-20%)</h3>
+<input id="promoInput" placeholder="Введите промокод">
+<button onclick="applyPromo()">Применить</button>
+<div id="promoStatus" class="small"></div>
+</div>
+
+<div class="card">
+<h3>Реферальная система</h3>
+<div class="small">Ваша ссылка:</div>
+<div id="refLink" class="small green"></div>
+<div class="small">Пригласите 3 друзей — получите +7 дней</div>
+</div>
+
+<div class="card">
+<h3>Оплата (симуляция)</h3>
+<button onclick="simulatePayment()">Оплатить</button>
+</div>
+
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+let selectedDays = 0;
+let discount = 0;
+let fakeDB = JSON.parse(localStorage.getItem("vpnDB")) || {};
+
+const userId = tg.initDataUnsafe?.user?.id || "demo_user";
+const statusDiv = document.getElementById("status");
+
+function saveDB(){
+localStorage.setItem("vpnDB", JSON.stringify(fakeDB));
+}
+
+function selectPlan(days,btn){
+selectedDays = days;
+document.querySelectorAll("button").forEach(b=>b.classList.remove("selected"));
+btn.classList.add("selected");
+}
+
+function applyPromo(){
+const code = document.getElementById("promoInput").value.trim();
+if(code === "TURBO20"){
+discount = 0.2;
+document.getElementById("promoStatus").innerHTML="Промокод применён ✔";
+}else{
+discount = 0;
+document.getElementById("promoStatus").innerHTML="Неверный промокод";
+}
+}
+
+function simulatePayment(){
+if(!selectedDays){
+alert("Выберите тариф");
+return;
+}
+
+statusDiv.innerHTML="Проверка оплаты...";
+setTimeout(()=>{
+
+let finalDays = selectedDays;
+
+if(discount>0){
+finalDays = Math.floor(selectedDays * (1+discount));
+}
+
+// referral bonus
+if(!fakeDB[userId]){
+fakeDB[userId]={refCount:0};
+}
+if(fakeDB[userId].refCount>=3){
+finalDays += 7;
+}
+
+let expire = new Date();
+expire.setDate(expire.getDate()+finalDays);
+
+fakeDB[userId].expire = expire;
+saveDB();
+
+statusDiv.innerHTML="Оплата подтверждена ✔";
+updateStatus();
+
+},2000);
+}
+
+function updateStatus(){
+if(!fakeDB[userId] || !fakeDB[userId].expire){
+statusDiv.innerHTML="<span class='red'>Подписка не активна</span>";
+return;
+}
+
+const now = new Date();
+const expire = new Date(fakeDB[userId].expire);
+
+if(now>=expire){
+statusDiv.innerHTML="<span class='red'>Подписка истекла</span>";
+delete fakeDB[userId].expire;
+saveDB();
+return;
+}
+
+let diff = Math.floor((expire-now)/1000);
+let d=Math.floor(diff/86400);
+let h=Math.floor((diff%86400)/3600);
+let m=Math.floor((diff%3600)/60);
+
+if(diff<86400){
+statusDiv.innerHTML="<span class='red'>Истекает через "+h+"ч "+m+"м</span>";
+}else{
+statusDiv.innerHTML="<span class='green'>Активно: "+d+"д "+h+"ч "+m+"м</span>";
+}
+}
+
+function generateReferral(){
+const link = "https://t.me/yourbot?start="+userId;
+document.getElementById("refLink").innerText = link;
+}
+
+setInterval(updateStatus,60000);
+updateStatus();
+generateReferral();
+</script>
+
+</body>
+</html>
